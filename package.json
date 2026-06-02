@@ -1,0 +1,24 @@
+{
+  "name": "minden-roster-automation",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w @mra/api\" \"npm run dev -w @mra/web\"",
+    "dev:api": "npm run dev -w @mra/api",
+    "dev:web": "npm run dev -w @mra/web",
+    "clean:web": "node -e \"require('fs').rmSync('apps/web/.next',{recursive:true,force:true})\"",
+    "build": "npm run build -w @mra/shared && npm run build -w @mra/api && npm run build -w @mra/web",
+    "db:generate": "npm run db:generate -w @mra/api",
+    "db:migrate": "npm run db:migrate -w @mra/api",
+    "db:seed": "npm run db:seed -w @mra/api",
+    "db:studio": "npm run db:studio -w @mra/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  }
+}

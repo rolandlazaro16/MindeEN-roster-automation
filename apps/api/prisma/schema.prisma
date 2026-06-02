@@ -1,0 +1,214 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  OPERATIONS
+}
+
+enum GuardStatus {
+  ACTIVE
+  ON_LEAVE
+  OFF_DUTY
+  SUSPENDED
+}
+
+enum AssignmentStatus {
+  OPEN
+  SCHEDULED
+  CLOCKED_IN
+  COMPLETED
+  LATE
+  NO_SHOW
+}
+
+enum AlertType {
+  LATE
+  OPEN_SHIFT
+  NO_SHOW
+  PANIC
+  REPLACEMENT
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum LeaveType {
+  ANNUAL
+  SICK
+  OFF_DAY
+  OTHER
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum StandbyStatus {
+  AVAILABLE
+  DISPATCHED
+  UNAVAILABLE
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         UserRole @default(OPERATIONS)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  auditLogs    AuditLog[]
+}
+
+model Guard {
+  id              String           @id @default(uuid())
+  name            String
+  phone           String?
+  email           String?
+  rank            String
+  qualifications  Json             @default("[]")
+  status          GuardStatus      @default(ACTIVE)
+  lastLat         Float?
+  lastLng         Float?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  assignments     RosterAssignment[]
+  leaveRequests   LeaveRequest[]
+  standbyEntries  StandbyEntry[]
+}
+
+model Site {
+  id               String             @id @default(uuid())
+  clientName       String
+  address          String?
+  lat              Float
+  lng              Float
+  geofenceRadiusM  Int                @default(100)
+  guardsPerShift   Int                @default(1)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  assignments      RosterAssignment[]
+  alerts           Alert[]
+}
+
+model Shift {
+  id          String             @id @default(uuid())
+  name        String
+  startTime   String
+  endTime     String
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  assignments RosterAssignment[]
+}
+
+model RosterAssignment {
+  id           String           @id @default(uuid())
+  guardId      String?
+  siteId       String
+  shiftId      String
+  date         DateTime
+  status       AssignmentStatus @default(OPEN)
+  notes        String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  guard        Guard?           @relation(fields: [guardId], references: [id], onDelete: SetNull)
+  site         Site             @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  shift        Shift            @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  attendance   AttendanceLog?
+  alerts       Alert[]
+
+  @@unique([guardId, siteId, shiftId, date])
+  @@index([date])
+  @@index([siteId, date])
+  @@index([guardId, date])
+}
+
+model AttendanceLog {
+  id             String           @id @default(uuid())
+  assignmentId   String           @unique
+  clockIn        DateTime?
+  clockOut       DateTime?
+  gpsVerifiedIn  Boolean          @default(false)
+  gpsVerifiedOut Boolean          @default(false)
+  clockInLat     Float?
+  clockInLng     Float?
+  overtimeHours  Float            @default(0)
+  regularHours   Float            @default(0)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  assignment     RosterAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+}
+
+model LeaveRequest {
+  id        String      @id @default(uuid())
+  guardId   String
+  type      LeaveType
+  status    LeaveStatus @default(APPROVED)
+  startDate DateTime
+  endDate   DateTime
+  reason    String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  guard     Guard       @relation(fields: [guardId], references: [id], onDelete: Cascade)
+
+  @@index([guardId, startDate, endDate])
+}
+
+model StandbyEntry {
+  id        String        @id @default(uuid())
+  guardId   String
+  status    StandbyStatus @default(AVAILABLE)
+  lastLat   Float?
+  lastLng   Float?
+  updatedAt DateTime      @updatedAt
+  guard     Guard         @relation(fields: [guardId], references: [id], onDelete: Cascade)
+
+  @@unique([guardId])
+}
+
+model Alert {
+  id           String        @id @default(uuid())
+  type         AlertType
+  severity     AlertSeverity @default(WARNING)
+  message      String
+  siteId       String?
+  assignmentId String?
+  resolved     Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  site         Site?         @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  assignment   RosterAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+
+  @@index([resolved, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  action    String
+  entity    String
+  entityId  String?
+  details   Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model NotificationLog {
+  id        String   @id @default(uuid())
+  guardId   String
+  channel   String
+  message   String
+  sent      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}

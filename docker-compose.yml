@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mra-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: mra
+      POSTGRES_PASSWORD: mra_secret
+      POSTGRES_DB: mra
+    volumes:
+      - mra_pg_data:/var/lib/postgresql/data
+
+volumes:
+  mra_pg_data:

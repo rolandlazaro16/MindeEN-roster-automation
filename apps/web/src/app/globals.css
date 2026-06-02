@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --roster-primary: #0f4c81;
+  --roster-success: #27ae60;
+  --roster-warn: #f39c12;
+  --roster-danger: #c0392b;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}
+
+.bg-roster-success {
+  background-color: var(--roster-success);
+}
+.bg-roster-warn {
+  background-color: var(--roster-warn);
+}
+.bg-roster-danger {
+  background-color: var(--roster-danger);
+}
+
+.fc {
+  --fc-border-color: #e2e8f0;
+  --fc-button-bg-color: #0f4c81;
+  --fc-button-border-color: #0f4c81;
+}

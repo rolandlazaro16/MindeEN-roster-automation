@@ -1,0 +1,11 @@
+node_modules/
+apps/api/prisma/dev.db
+apps/api/prisma/dev.db-journal
+dist/
+.next/
+.env
+.env.local
+*.log
+.DS_Store
+coverage/
+.turbo/

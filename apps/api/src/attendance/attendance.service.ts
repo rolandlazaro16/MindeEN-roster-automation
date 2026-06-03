@@ -12,9 +12,9 @@ export class AttendanceService {
     private config: MraConfigService,
   ) {}
 
-  async clockIn(assignmentId: string, lat?: number, lng?: number) {
-    const assignment = await this.prisma.rosterAssignment.findUnique({
-      where: { id: assignmentId },
+  async clockIn(tenantId: string, assignmentId: string, lat?: number, lng?: number) {
+    const assignment = await this.prisma.rosterAssignment.findFirst({
+      where: { id: assignmentId, tenantCompanyId: tenantId },
       include: { site: true, shift: true },
     });
     if (!assignment) throw new NotFoundException('Assignment not found');
@@ -59,9 +59,12 @@ export class AttendanceService {
     return log;
   }
 
-  async clockOut(assignmentId: string, lat?: number, lng?: number) {
-    const log = await this.prisma.attendanceLog.findUnique({
-      where: { assignmentId },
+  async clockOut(tenantId: string, assignmentId: string, lat?: number, lng?: number) {
+    const log = await this.prisma.attendanceLog.findFirst({
+      where: {
+        assignmentId,
+        assignment: { tenantCompanyId: tenantId },
+      },
       include: { assignment: { include: { site: true } } },
     });
     if (!log?.clockIn) throw new BadRequestException('Not clocked in');
@@ -99,7 +102,12 @@ export class AttendanceService {
     return updated;
   }
 
-  findByAssignment(assignmentId: string) {
-    return this.prisma.attendanceLog.findUnique({ where: { assignmentId } });
+  findByAssignment(tenantId: string, assignmentId: string) {
+    return this.prisma.attendanceLog.findFirst({
+      where: {
+        assignmentId,
+        assignment: { tenantCompanyId: tenantId },
+      },
+    });
   }
 }

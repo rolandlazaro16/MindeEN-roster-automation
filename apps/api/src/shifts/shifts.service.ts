@@ -5,26 +5,38 @@ import { PrismaService } from '../prisma/prisma.service';
 export class ShiftsService {
   constructor(private prisma: PrismaService) {}
 
-  findAll() {
-    return this.prisma.shift.findMany({ orderBy: { startTime: 'asc' } });
+  findAll(tenantId: string) {
+    return this.prisma.shift.findMany({
+      where: { tenantCompanyId: tenantId },
+      orderBy: { startTime: 'asc' },
+    });
   }
 
-  findOne(id: string) {
-    return this.prisma.shift.findUnique({ where: { id } });
+  async findOne(tenantId: string, id: string) {
+    const s = await this.prisma.shift.findFirst({
+      where: { id, tenantCompanyId: tenantId },
+    });
+    if (!s) throw new NotFoundException('Shift not found');
+    return s;
   }
 
-  create(data: { name: string; startTime: string; endTime: string }) {
+  create(tenantId: string, data: { name: string; startTime: string; endTime: string }) {
     return this.prisma.shift.create({
       data: {
         name: data.name,
         startTime: this.normalizeTime(data.startTime),
         endTime: this.normalizeTime(data.endTime),
+        tenantCompanyId: tenantId,
       },
     });
   }
 
-  async update(id: string, data: Partial<{ name: string; startTime: string; endTime: string }>) {
-    await this.ensureExists(id);
+  async update(
+    tenantId: string,
+    id: string,
+    data: Partial<{ name: string; startTime: string; endTime: string }>,
+  ) {
+    await this.ensureExists(tenantId, id);
     const patch = { ...data };
     if (patch.startTime) patch.startTime = this.normalizeTime(patch.startTime);
     if (patch.endTime) patch.endTime = this.normalizeTime(patch.endTime);
@@ -35,13 +47,15 @@ export class ShiftsService {
     return value.length >= 5 ? value.slice(0, 5) : value;
   }
 
-  async remove(id: string) {
-    await this.ensureExists(id);
+  async remove(tenantId: string, id: string) {
+    await this.ensureExists(tenantId, id);
     return this.prisma.shift.delete({ where: { id } });
   }
 
-  private async ensureExists(id: string) {
-    const s = await this.prisma.shift.findUnique({ where: { id } });
+  private async ensureExists(tenantId: string, id: string) {
+    const s = await this.prisma.shift.findFirst({
+      where: { id, tenantCompanyId: tenantId },
+    });
     if (!s) throw new NotFoundException('Shift not found');
     return s;
   }

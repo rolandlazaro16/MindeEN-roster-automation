@@ -41,6 +41,8 @@ class ReplaceDto {
   @IsUUID() standbyGuardId: string;
 }
 
+import { UserTenantId } from '../auth/tenant.decorator';
+
 @Controller('roster/assignments')
 @UseGuards(JwtAuthGuard)
 export class RosterController {
@@ -48,45 +50,51 @@ export class RosterController {
 
   @Get()
   findAll(
+    @UserTenantId() tenantId: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
     @Query('siteId') siteId?: string,
     @Query('guardId') guardId?: string,
   ) {
-    return this.service.findAll({ startDate, endDate, siteId, guardId });
+    return this.service.findAll(tenantId, { startDate, endDate, siteId, guardId });
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  findOne(@UserTenantId() tenantId: string, @Param('id') id: string) {
+    return this.service.findOne(tenantId, id);
   }
 
   @Post()
-  create(@Body() dto: AssignmentDto) {
-    return this.service.create(dto);
+  create(@UserTenantId() tenantId: string, @Body() dto: AssignmentDto) {
+    return this.service.create(tenantId, dto);
   }
 
   @Post('bulk')
-  bulk(@Body() dto: BulkDto) {
-    return this.service.bulkCreate(dto.items);
+  bulk(@UserTenantId() tenantId: string, @Body() dto: BulkDto) {
+    return this.service.bulkCreate(tenantId, dto.items);
   }
 
   @Patch(':id')
   update(
+    @UserTenantId() tenantId: string,
     @Param('id') id: string,
     @Body()
     dto: Partial<AssignmentDto & { status: AssignmentStatus }>,
   ) {
-    return this.service.update(id, dto);
+    return this.service.update(tenantId, id, dto);
   }
 
   @Post(':id/replace')
-  replace(@Param('id') id: string, @Body() dto: ReplaceDto) {
-    return this.service.replaceWithStandby(id, dto.standbyGuardId);
+  replace(
+    @UserTenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: ReplaceDto,
+  ) {
+    return this.service.replaceWithStandby(tenantId, id, dto.standbyGuardId);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  remove(@UserTenantId() tenantId: string, @Param('id') id: string) {
+    return this.service.remove(tenantId, id);
   }
 }

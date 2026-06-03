@@ -41,3 +41,18 @@ export const clockInSchema = z.object({
   lat: z.number().optional(),
   lng: z.number().optional(),
 });
+
+export const createTenantSchema = z.object({
+  name: z.string().min(2),
+  slug: z.string().min(2).regex(/^[a-z0-9-]+$/),
+  plan: z.enum(['FREE', 'BASIC', 'PRO']).default('BASIC'),
+  status: z.enum(['ACTIVE', 'SUSPENDED']).default('ACTIVE'),
+  expiresAt: z.string(),
+});
+
+export const createPaymentSchema = z.object({
+  tenantCompanyId: z.string().uuid(),
+  amount: z.number().positive(),
+  status: z.enum(['PAID', 'PENDING', 'FAILED']).default('PAID'),
+  billingPeriod: z.string().regex(/^\d{4}-\d{2}$/),
+});

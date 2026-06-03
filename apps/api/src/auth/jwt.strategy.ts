@@ -19,6 +19,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: { sub: string }) {
     const user = await this.auth.validateUser(payload.sub);
     if (!user) throw new UnauthorizedException();
-    return { userId: user.id, email: user.email, role: user.role };
+    return { id: user.id, userId: user.id, email: user.email, role: user.role, tenantCompanyId: user.tenantCompanyId };
   }
 }

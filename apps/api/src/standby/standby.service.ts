@@ -7,19 +7,21 @@ import { haversineKm, parseDateOnly } from '../common/utils/geo';
 export class StandbyService {
   constructor(private prisma: PrismaService) {}
 
-  async findNearby(siteId: string, radiusKm = 50, date?: string) {
-    const site = await this.prisma.site.findUnique({ where: { id: siteId } });
+  async findNearby(tenantId: string, siteId: string, radiusKm = 50, date?: string) {
+    const site = await this.prisma.site.findFirst({
+      where: { id: siteId, tenantCompanyId: tenantId },
+    });
     if (!site) throw new NotFoundException('Site not found');
 
     const targetDate = date ? parseDateOnly(date) : new Date();
 
     const standby = await this.prisma.standbyEntry.findMany({
-      where: { status: StandbyStatus.AVAILABLE },
+      where: { status: StandbyStatus.AVAILABLE, tenantCompanyId: tenantId },
       include: { guard: true },
     });
 
     const assignedToday = await this.prisma.rosterAssignment.findMany({
-      where: { date: targetDate, guardId: { not: null } },
+      where: { date: targetDate, guardId: { not: null }, tenantCompanyId: tenantId },
       select: { guardId: true },
     });
     const assignedIds = new Set(assignedToday.map((a) => a.guardId));
@@ -42,8 +44,9 @@ export class StandbyService {
     return results;
   }
 
-  findAll() {
+  findAll(tenantId: string) {
     return this.prisma.standbyEntry.findMany({
+      where: { tenantCompanyId: tenantId },
       include: { guard: true },
       orderBy: { updatedAt: 'desc' },
     });

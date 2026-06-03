@@ -108,61 +108,43 @@ class UpdateUserDto {
 
 
 
+import { UserTenantId } from '../auth/tenant.decorator';
+
 @Controller('users')
-
 @UseGuards(JwtAuthGuard, RolesGuard)
-
 @Roles(UserRole.ADMIN)
-
 export class UsersController {
-
   constructor(private service: UsersService) {}
 
-
-
   @Get()
-
-  findAll() {
-
-    return this.service.findAll();
-
+  findAll(@UserTenantId() tenantId: string) {
+    return this.service.findAll(tenantId);
   }
-
-
 
   @Post()
-
-  create(@Body() dto: CreateUserDto) {
-
-    return this.service.create(dto);
-
+  create(@UserTenantId() tenantId: string, @Body() dto: CreateUserDto) {
+    return this.service.create(tenantId, dto);
   }
-
-
 
   @Patch(':id')
-
-  update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
-
-    return this.service.update(id, dto);
-
+  update(
+    @UserTenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateUserDto,
+  ) {
+    return this.service.update(tenantId, id, dto);
   }
-
-
 
   @Delete(':id')
-
-  remove(@Param('id') id: string, @Request() req: { user: { userId: string } }) {
-
+  remove(
+    @UserTenantId() tenantId: string,
+    @Param('id') id: string,
+    @Request() req: { user: { userId: string } },
+  ) {
     if (req.user.userId === id) {
-
       throw new BadRequestException('Cannot delete your own account');
-
     }
-
-    return this.service.remove(id);
-
+    return this.service.remove(tenantId, id);
   }
-
 }
 

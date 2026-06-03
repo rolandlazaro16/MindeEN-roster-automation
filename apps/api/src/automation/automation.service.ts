@@ -32,6 +32,8 @@ export class AutomationService {
       include: { shift: true, guard: true, site: true, attendance: true },
     });
 
+    const updatedTenants = new Set<string>();
+
     for (const a of assignments) {
       if (a.attendance?.clockIn) continue;
       if (!a.guard) continue;
@@ -46,6 +48,7 @@ export class AutomationService {
           where: { id: a.id },
           data: { status: AssignmentStatus.LATE },
         });
+        if (a.tenantCompanyId) updatedTenants.add(a.tenantCompanyId);
       }
 
       const existing = await this.prisma.alert.findFirst({
@@ -60,13 +63,17 @@ export class AutomationService {
             message: `Guard ${a.guard.name} is late at ${a.site.clientName} (${a.shift.name})`,
             siteId: a.siteId,
             assignmentId: a.id,
+            tenantCompanyId: a.tenantCompanyId,
           },
         });
         this.events.emitAlert(alert);
         this.logger.warn(alert.message);
+        if (a.tenantCompanyId) updatedTenants.add(a.tenantCompanyId);
       }
     }
 
-    this.events.emitDashboardUpdate({ refreshedAt: now.toISOString() });
+    for (const tenantId of updatedTenants) {
+      this.events.emitDashboardUpdate({ refreshedAt: now.toISOString(), tenantCompanyId: tenantId });
+    }
   }
 }

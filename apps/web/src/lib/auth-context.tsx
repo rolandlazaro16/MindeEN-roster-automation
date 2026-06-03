@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { apiClient, clearToken, getToken, setToken } from './api';
 
-type User = { id: string; name: string; email: string; role: string };
+type User = { id: string; name: string; email: string; role: string; tenantCompanyId?: string | null };
 
 const AuthContext = createContext<{
   user: User | null;

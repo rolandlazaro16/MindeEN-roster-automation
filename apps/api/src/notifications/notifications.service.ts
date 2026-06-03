@@ -12,11 +12,11 @@ export class NotificationsService {
     private config: MraConfigService,
   ) {}
 
-  async send(guardId: string, phone: string, message: string) {
+  async send(guardId: string, phone: string, message: string, tenantId?: string) {
     if (!phone?.trim()) {
       this.logger.warn(`No phone number for guard ${guardId}; notification skipped`);
       return this.prisma.notificationLog.create({
-        data: { guardId, channel: 'skipped', message, sent: false },
+        data: { guardId, channel: 'skipped', message, sent: false, tenantCompanyId: tenantId },
       });
     }
 
@@ -31,6 +31,7 @@ export class NotificationsService {
         channel: result.channel,
         message,
         sent: result.sent,
+        tenantCompanyId: tenantId,
       },
     });
   }

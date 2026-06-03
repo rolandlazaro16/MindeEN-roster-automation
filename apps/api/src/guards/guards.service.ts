@@ -6,8 +6,8 @@ import { PrismaService } from '../prisma/prisma.service';
 export class GuardsService {
   constructor(private prisma: PrismaService) {}
 
-  findAll(filters?: { status?: GuardStatus; rank?: string }) {
-    const where: Prisma.GuardWhereInput = {};
+  findAll(tenantId: string, filters?: { status?: GuardStatus; rank?: string }) {
+    const where: Prisma.GuardWhereInput = { tenantCompanyId: tenantId };
     if (filters?.status) where.status = filters.status;
     if (filters?.rank) where.rank = { contains: filters.rank };
     return this.prisma.guard.findMany({
@@ -17,33 +17,42 @@ export class GuardsService {
     });
   }
 
-  findOne(id: string) {
-    return this.prisma.guard.findUnique({
-      where: { id },
+  async findOne(tenantId: string, id: string) {
+    const g = await this.prisma.guard.findFirst({
+      where: { id, tenantCompanyId: tenantId },
       include: { leaveRequests: true, standbyEntries: true },
     });
+    if (!g) throw new NotFoundException('Guard not found');
+    return g;
   }
 
-  async create(data: Prisma.GuardCreateInput) {
-    const guard = await this.prisma.guard.create({ data });
+  async create(tenantId: string, data: any) {
+    const guard = await this.prisma.guard.create({
+      data: { ...data, tenantCompanyId: tenantId },
+    });
     await this.prisma.standbyEntry.create({
-      data: { guardId: guard.id },
+      data: { guardId: guard.id, tenantCompanyId: tenantId },
     });
     return guard;
   }
 
-  async update(id: string, data: Prisma.GuardUpdateInput) {
-    await this.ensureExists(id);
-    return this.prisma.guard.update({ where: { id }, data });
+  async update(tenantId: string, id: string, data: any) {
+    await this.ensureExists(tenantId, id);
+    return this.prisma.guard.update({
+      where: { id },
+      data,
+    });
   }
 
-  async remove(id: string) {
-    await this.ensureExists(id);
+  async remove(tenantId: string, id: string) {
+    await this.ensureExists(tenantId, id);
     return this.prisma.guard.delete({ where: { id } });
   }
 
-  private async ensureExists(id: string) {
-    const g = await this.prisma.guard.findUnique({ where: { id } });
+  private async ensureExists(tenantId: string, id: string) {
+    const g = await this.prisma.guard.findFirst({
+      where: { id, tenantCompanyId: tenantId },
+    });
     if (!g) throw new NotFoundException('Guard not found');
     return g;
   }

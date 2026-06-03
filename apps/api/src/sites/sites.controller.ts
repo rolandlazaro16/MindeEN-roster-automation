@@ -21,33 +21,39 @@ class CreateSiteDto {
   @IsOptional() @IsInt() @Min(1) guardsPerShift?: number;
 }
 
+import { UserTenantId } from '../auth/tenant.decorator';
+
 @Controller('sites')
 @UseGuards(JwtAuthGuard)
 export class SitesController {
   constructor(private service: SitesService) {}
 
   @Get()
-  findAll() {
-    return this.service.findAll();
+  findAll(@UserTenantId() tenantId: string) {
+    return this.service.findAll(tenantId);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  findOne(@UserTenantId() tenantId: string, @Param('id') id: string) {
+    return this.service.findOne(tenantId, id);
   }
 
   @Post()
-  create(@Body() dto: CreateSiteDto) {
-    return this.service.create(dto);
+  create(@UserTenantId() tenantId: string, @Body() dto: CreateSiteDto) {
+    return this.service.create(tenantId, dto);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: Partial<CreateSiteDto>) {
-    return this.service.update(id, dto);
+  update(
+    @UserTenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: Partial<CreateSiteDto>,
+  ) {
+    return this.service.update(tenantId, id, dto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  remove(@UserTenantId() tenantId: string, @Param('id') id: string) {
+    return this.service.remove(tenantId, id);
   }
 }

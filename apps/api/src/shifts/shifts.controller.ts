@@ -18,33 +18,39 @@ class CreateShiftDto {
   @IsString() @Matches(/^\d{2}:\d{2}$/) endTime: string;
 }
 
+import { UserTenantId } from '../auth/tenant.decorator';
+
 @Controller('shifts')
 @UseGuards(JwtAuthGuard)
 export class ShiftsController {
   constructor(private service: ShiftsService) {}
 
   @Get()
-  findAll() {
-    return this.service.findAll();
+  findAll(@UserTenantId() tenantId: string) {
+    return this.service.findAll(tenantId);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  findOne(@UserTenantId() tenantId: string, @Param('id') id: string) {
+    return this.service.findOne(tenantId, id);
   }
 
   @Post()
-  create(@Body() dto: CreateShiftDto) {
-    return this.service.create(dto);
+  create(@UserTenantId() tenantId: string, @Body() dto: CreateShiftDto) {
+    return this.service.create(tenantId, dto);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: Partial<CreateShiftDto>) {
-    return this.service.update(id, dto);
+  update(
+    @UserTenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: Partial<CreateShiftDto>,
+  ) {
+    return this.service.update(tenantId, id, dto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  remove(@UserTenantId() tenantId: string, @Param('id') id: string) {
+    return this.service.remove(tenantId, id);
   }
 }

@@ -10,6 +10,7 @@ import { Response } from 'express';
 import { IsOptional, IsString, Matches } from 'class-validator';
 import { ReportsService } from './reports.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { UserTenantId } from '../auth/tenant.decorator';
 
 class ReportQueryDto {
   @IsString()
@@ -46,6 +47,7 @@ export class ReportsController {
 
   @Get('attendance')
   async attendance(
+    @UserTenantId() tenantId: string,
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
     @Query('guardId') guardId?: string,
@@ -53,7 +55,7 @@ export class ReportsController {
     @Res({ passthrough: true }) res?: Response,
   ) {
     const range = this.validateRange(startDate, endDate);
-    const data = await this.service.attendanceReport(range.startDate, range.endDate, guardId);
+    const data = await this.service.attendanceReport(tenantId, range.startDate, range.endDate, guardId);
     if (format === 'csv' && res) {
       const csv = this.service.toCsv(data as Record<string, unknown>[]);
       res.setHeader('Content-Type', 'text/csv');
@@ -65,13 +67,14 @@ export class ReportsController {
 
   @Get('timesheets')
   async timesheets(
+    @UserTenantId() tenantId: string,
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
     @Query('format') format?: string,
     @Res({ passthrough: true }) res?: Response,
   ) {
     const range = this.validateRange(startDate, endDate);
-    const data = await this.service.timesheets(range.startDate, range.endDate);
+    const data = await this.service.timesheets(tenantId, range.startDate, range.endDate);
     if (format === 'csv' && res) {
       const csv = this.service.toCsv(data as Record<string, unknown>[]);
       res.setHeader('Content-Type', 'text/csv');

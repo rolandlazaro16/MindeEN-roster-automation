@@ -6,10 +6,11 @@ import { parseDateOnly } from '../common/utils/geo';
 export class ReportsService {
   constructor(private prisma: PrismaService) {}
 
-  async attendanceReport(startDate: string, endDate: string, guardId?: string) {
+  async attendanceReport(tenantId: string, startDate: string, endDate: string, guardId?: string) {
     const logs = await this.prisma.attendanceLog.findMany({
       where: {
         assignment: {
+          tenantCompanyId: tenantId,
           date: {
             gte: parseDateOnly(startDate),
             lte: parseDateOnly(endDate),
@@ -39,8 +40,8 @@ export class ReportsService {
     }));
   }
 
-  async timesheets(startDate: string, endDate: string) {
-    const rows = await this.attendanceReport(startDate, endDate);
+  async timesheets(tenantId: string, startDate: string, endDate: string) {
+    const rows = await this.attendanceReport(tenantId, startDate, endDate);
     const byGuard: Record<
       string,
       { guardName: string; regularHours: number; overtimeHours: number; shifts: number }

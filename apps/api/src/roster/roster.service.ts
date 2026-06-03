@@ -24,13 +24,16 @@ export class RosterService {
     private events: EventsGateway,
   ) {}
 
-  async findAll(filters: {
-    startDate?: string;
-    endDate?: string;
-    siteId?: string;
-    guardId?: string;
-  }) {
-    const where: Prisma.RosterAssignmentWhereInput = {};
+  async findAll(
+    tenantId: string,
+    filters: {
+      startDate?: string;
+      endDate?: string;
+      siteId?: string;
+      guardId?: string;
+    },
+  ) {
+    const where: Prisma.RosterAssignmentWhereInput = { tenantCompanyId: tenantId };
     if (filters.siteId) where.siteId = filters.siteId;
     if (filters.guardId) where.guardId = filters.guardId;
     if (filters.startDate || filters.endDate) {
@@ -45,24 +48,27 @@ export class RosterService {
     });
   }
 
-  async findOne(id: string) {
-    const a = await this.prisma.rosterAssignment.findUnique({
-      where: { id },
+  async findOne(tenantId: string, id: string) {
+    const a = await this.prisma.rosterAssignment.findFirst({
+      where: { id, tenantCompanyId: tenantId },
       include: assignmentInclude,
     });
     if (!a) throw new NotFoundException('Assignment not found');
     return a;
   }
 
-  async create(data: {
-    guardId?: string | null;
-    siteId: string;
-    shiftId: string;
-    date: string;
-  }) {
+  async create(
+    tenantId: string,
+    data: {
+      guardId?: string | null;
+      siteId: string;
+      shiftId: string;
+      date: string;
+    },
+  ) {
     const date = parseDateOnly(data.date);
     if (data.guardId) {
-      await this.validateGuardAvailable(data.guardId, date, data.shiftId);
+      await this.validateGuardAvailable(tenantId, data.guardId, date, data.shiftId);
     }
     const status = data.guardId ? AssignmentStatus.SCHEDULED : AssignmentStatus.OPEN;
     return this.prisma.rosterAssignment.create({
@@ -72,12 +78,14 @@ export class RosterService {
         shiftId: data.shiftId,
         date,
         status,
+        tenantCompanyId: tenantId,
       },
       include: assignmentInclude,
     });
   }
 
   async update(
+    tenantId: string,
     id: string,
     data: Partial<{
       guardId: string | null;
@@ -87,12 +95,18 @@ export class RosterService {
       status: AssignmentStatus;
     }>,
   ) {
-    const existing = await this.findOne(id);
+    const existing = await this.findOne(tenantId, id);
     const date = data.date ? parseDateOnly(data.date) : existing.date;
     const guardId = data.guardId !== undefined ? data.guardId : existing.guardId;
 
     if (guardId) {
-      await this.validateGuardAvailable(guardId, date, data.shiftId || existing.shiftId, id);
+      await this.validateGuardAvailable(
+        tenantId,
+        guardId,
+        date,
+        data.shiftId || existing.shiftId,
+        id,
+      );
     }
 
     let status = data.status;
@@ -113,12 +127,13 @@ export class RosterService {
     });
   }
 
-  async remove(id: string) {
-    await this.findOne(id);
+  async remove(tenantId: string, id: string) {
+    await this.findOne(tenantId, id);
     return this.prisma.rosterAssignment.delete({ where: { id } });
   }
 
   async bulkCreate(
+    tenantId: string,
     items: Array<{
       guardId?: string | null;
       siteId: string;
@@ -128,16 +143,17 @@ export class RosterService {
   ) {
     const results: Awaited<ReturnType<RosterService['create']>>[] = [];
     for (const item of items) {
-      results.push(await this.create(item));
+      results.push(await this.create(tenantId, item));
     }
     return results;
   }
 
-  async replaceWithStandby(assignmentId: string, standbyGuardId: string) {
-    const assignment = await this.findOne(assignmentId);
+  async replaceWithStandby(tenantId: string, assignmentId: string, standbyGuardId: string) {
+    const assignment = await this.findOne(tenantId, assignmentId);
     const date = assignment.date;
 
     await this.validateGuardAvailable(
+      tenantId,
       standbyGuardId,
       date,
       assignment.shiftId,
@@ -154,7 +170,7 @@ export class RosterService {
     });
 
     await this.prisma.standbyEntry.updateMany({
-      where: { guardId: standbyGuardId },
+      where: { guardId: standbyGuardId, tenantCompanyId: tenantId },
       data: { status: 'DISPATCHED' },
     });
 
@@ -165,16 +181,20 @@ export class RosterService {
         message: `Standby guard assigned to ${assignment.site.clientName}`,
         siteId: assignment.siteId,
         assignmentId,
+        tenantCompanyId: tenantId,
       },
     });
 
-    const guard = await this.prisma.guard.findUnique({ where: { id: standbyGuardId } });
+    const guard = await this.prisma.guard.findFirst({
+      where: { id: standbyGuardId, tenantCompanyId: tenantId },
+    });
     let notification: { sent: boolean; channel: string } | undefined;
     if (guard?.phone) {
       const log = await this.notifications.send(
         guard.id,
         guard.phone,
         `Emergency shift at ${assignment.site.clientName}`,
+        tenantId,
       );
       notification = { sent: log.sent, channel: log.channel };
     }
@@ -184,12 +204,15 @@ export class RosterService {
   }
 
   private async validateGuardAvailable(
+    tenantId: string,
     guardId: string,
     date: Date,
     shiftId: string,
     excludeAssignmentId?: string,
   ) {
-    const guard = await this.prisma.guard.findUnique({ where: { id: guardId } });
+    const guard = await this.prisma.guard.findFirst({
+      where: { id: guardId, tenantCompanyId: tenantId },
+    });
     if (!guard) throw new NotFoundException('Guard not found');
     if (guard.status === GuardStatus.ON_LEAVE || guard.status === GuardStatus.SUSPENDED) {
       throw new BadRequestException(`Guard ${guard.name} is not available (${guard.status})`);
@@ -201,6 +224,7 @@ export class RosterService {
     const leave = await this.prisma.leaveRequest.findFirst({
       where: {
         guardId,
+        tenantCompanyId: tenantId,
         status: LeaveStatus.APPROVED,
         startDate: { lte: date },
         endDate: { gte: date },
@@ -213,13 +237,16 @@ export class RosterService {
     const conflict = await this.prisma.rosterAssignment.findFirst({
       where: {
         guardId,
+        tenantCompanyId: tenantId,
         date,
         shiftId,
         id: excludeAssignmentId ? { not: excludeAssignmentId } : undefined,
       },
     });
     if (conflict) {
-      throw new BadRequestException(`Guard ${guard.name} already assigned on ${formatDateOnly(date)}`);
+      throw new BadRequestException(
+        `Guard ${guard.name} already assigned on ${formatDateOnly(date)}`,
+      );
     }
   }
 }

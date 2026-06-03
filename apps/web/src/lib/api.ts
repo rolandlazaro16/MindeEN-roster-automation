@@ -104,6 +104,28 @@ export const apiClient = {
     api<TimesheetRow[]>(`/reports/timesheets?startDate=${start}&endDate=${end}`),
   attendanceReport: (start: string, end: string) =>
     api<AttendanceRow[]>(`/reports/attendance?startDate=${start}&endDate=${end}`),
+
+  // ─── Super-Admin ──────────────────────────────────────────────────────────
+  ownerDashboard: () => api<OwnerDashboard>('/super/dashboard'),
+  listCompanies: () => api<TenantCompany[]>('/super/companies'),
+  createCompany: (data: {
+    name: string;
+    slug: string;
+    plan?: string;
+    expiresAt: string;
+  }) => api<TenantCompany>('/super/companies', { method: 'POST', body: JSON.stringify(data) }),
+  updateCompany: (id: string, data: Partial<TenantCompany>) =>
+    api<TenantCompany>(`/super/companies/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  listPayments: () => api<Payment[]>('/super/payments'),
+  createPayment: (data: {
+    tenantCompanyId: string;
+    amount: number;
+    status?: string;
+    billingPeriod: string;
+  }) => api<Payment>('/super/payments', { method: 'POST', body: JSON.stringify(data) }),
 };
 
 export function getApiBaseUrl() {
@@ -115,6 +137,7 @@ export type User = {
   name: string;
   email: string;
   role: string;
+  tenantCompanyId?: string | null;
 };
 
 export type DashboardSummary = {
@@ -192,4 +215,36 @@ export type AttendanceRow = {
   clockOut?: string;
   regularHours: number;
   overtimeHours: number;
+};
+
+export type TenantCompany = {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  plan: string;
+  expiresAt: string;
+  createdAt: string;
+  _count?: { users: number; guards: number; sites: number };
+  payments?: Payment[];
+};
+
+export type Payment = {
+  id: string;
+  tenantCompanyId: string;
+  amount: number;
+  status: string;
+  billingPeriod: string;
+  createdAt: string;
+  tenantCompany?: { name: string; slug: string };
+};
+
+export type OwnerDashboard = {
+  totalCompanies: number;
+  activeCompanies: number;
+  suspendedCompanies: number;
+  expiringCompanies: number;
+  totalRevenue: number;
+  monthlyRevenue: { month: string; revenue: number }[];
+  recentPayments: Payment[];
 };

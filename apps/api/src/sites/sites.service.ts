@@ -5,44 +5,41 @@ import { PrismaService } from '../prisma/prisma.service';
 export class SitesService {
   constructor(private prisma: PrismaService) {}
 
-  findAll() {
-    return this.prisma.site.findMany({ orderBy: { clientName: 'asc' } });
+  findAll(tenantId: string) {
+    return this.prisma.site.findMany({
+      where: { tenantCompanyId: tenantId },
+      orderBy: { clientName: 'asc' },
+    });
   }
 
-  findOne(id: string) {
-    return this.prisma.site.findUnique({ where: { id } });
+  async findOne(tenantId: string, id: string) {
+    const s = await this.prisma.site.findFirst({
+      where: { id, tenantCompanyId: tenantId },
+    });
+    if (!s) throw new NotFoundException('Site not found');
+    return s;
   }
 
-  create(data: {
-    clientName: string;
-    address?: string;
-    lat: number;
-    lng: number;
-    geofenceRadiusM?: number;
-    guardsPerShift?: number;
-  }) {
-    return this.prisma.site.create({ data });
+  create(tenantId: string, data: any) {
+    return this.prisma.site.create({
+      data: { ...data, tenantCompanyId: tenantId },
+    });
   }
 
-  async update(id: string, data: Partial<{
-    clientName: string;
-    address: string;
-    lat: number;
-    lng: number;
-    geofenceRadiusM: number;
-    guardsPerShift: number;
-  }>) {
-    await this.ensureExists(id);
+  async update(tenantId: string, id: string, data: any) {
+    await this.ensureExists(tenantId, id);
     return this.prisma.site.update({ where: { id }, data });
   }
 
-  async remove(id: string) {
-    await this.ensureExists(id);
+  async remove(tenantId: string, id: string) {
+    await this.ensureExists(tenantId, id);
     return this.prisma.site.delete({ where: { id } });
   }
 
-  private async ensureExists(id: string) {
-    const s = await this.prisma.site.findUnique({ where: { id } });
+  private async ensureExists(tenantId: string, id: string) {
+    const s = await this.prisma.site.findFirst({
+      where: { id, tenantCompanyId: tenantId },
+    });
     if (!s) throw new NotFoundException('Site not found');
     return s;
   }
